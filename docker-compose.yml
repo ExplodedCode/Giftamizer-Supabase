@@ -492,6 +492,8 @@ services:
       - ./volumes/db/giftamizer/0016-activity-feed.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0016-activity-feed.sql:Z
       - ./volumes/db/giftamizer/0017-membership-policy-fixes.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0017-membership-policy-fixes.sql:Z
       - ./volumes/db/giftamizer/0018-invite-email-limits.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0018-invite-email-limits.sql:Z
+      - ./volumes/db/giftamizer/0019-item-order.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0019-item-order.sql:Z
+      - ./volumes/db/giftamizer/0020-group-visibility-fixes.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0020-group-visibility-fixes.sql:Z
 
       # Use named volume to persist pgsodium decryption key between restarts
       - db-config:/etc/postgresql-custom

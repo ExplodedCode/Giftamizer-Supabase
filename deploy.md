@@ -389,6 +389,28 @@ before step 1, and only start the new one in step 3:
 4. Once 1-3 are confirmed working, apply `0015-item-images-cleanup.sql`
    (drops the now-unused `items.image_token` column and its trigger).
 
+**Item order (`0019-item-order.sql`)**: apply it *before* deploying the
+frontend that adds item drag-and-drop, favorite items and the group
+preview. That frontend calls the new `save_item_order` RPC; the older
+frontend keeps working on the new schema, so there's no maintenance window.
+
+**Group visibility fixes (`0020-group-visibility-fixes.sql`)**: a security
+fix. Apply it as soon as possible. It only replaces RLS policies and the
+claim-check functions, needs no frontend change and no maintenance window,
+and is safe to re-run. It doesn't depend on `0019`, so apply them in either
+order. After applying, people only see items, lists, item images and claim
+status from groups they have *joined* (not just been invited to), and only
+for lists actually shared there. Items of users with lists turned off are no
+longer visible to every signed-in user, only to people in a group with them.
+Before or after applying, check for item-to-list links made against someone
+else's item. The new policies ignore them, but they are worth a look (any
+rows here are bad data or deliberate tampering):
+```sql
+SELECT il.*, i.user_id AS item_owner
+FROM items_lists il JOIN items i ON i.id = il.item_id
+WHERE i.user_id <> il.user_id;
+```
+
 **Frontend:** rebuild the image (see "Build & push" above) whenever the
 frontend repo changes or the backend's public URL/keys change, push, then
 on the server:
