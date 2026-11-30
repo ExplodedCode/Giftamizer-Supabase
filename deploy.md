@@ -389,6 +389,11 @@ before step 1, and only start the new one in step 3:
 4. Once 1-3 are confirmed working, apply `0015-item-images-cleanup.sql`
    (drops the now-unused `items.image_token` column and its trigger).
 
+**Item order (`0019-item-order.sql`)**: apply it *before* deploying the
+frontend that adds item drag-and-drop, Loved/Pinned items and the group
+preview. That frontend calls the new `save_item_order` RPC; the older
+frontend keeps working on the new schema, so there's no maintenance window.
+
 **Frontend:** rebuild the image (see "Build & push" above) whenever the
 frontend repo changes or the backend's public URL/keys change, push, then
 on the server:
