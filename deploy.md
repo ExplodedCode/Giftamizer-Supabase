@@ -195,19 +195,24 @@ manual backups and restores, see [backup.md](backup.md).
   `x-logging` block (`json-file`, 10 MB x 3 files). Docker's default never
   rotates, and unrotated logs reached hundreds of MB on the pooler alone.
 - **`urlmetadata` scratch space.** The image launches a headless Chrome per
-  scrape and never removes its profile directory under `/tmp` or reaps its
-  child processes; on production this reached 16 GB inside the container's
-  writable layer (on the host disk) over four months. `/tmp` is now a 2 GB
-  tmpfs, so it can no longer fill the disk. It's emptied whenever the
-  container restarts, so restart it weekly with a host cron entry
-  (`crontab -e` as a user in the `docker` group):
+  scrape. Older images never removed its profile directory under `/tmp`; on
+  production this reached 16 GB inside the container's writable layer (on
+  the host disk) over four months. The image pinned since November 2026
+  closes the browser after every request, which deletes that directory, and
+  `init: true` in the compose file reaps the Chrome processes that `npm start`
+  (PID 1 in the container) would otherwise leave as zombies. `/tmp` stays a
+  2 GB tmpfs as a safety net, and it's emptied whenever the container
+  restarts. The weekly restart cron entry is no longer required, but it's
+  harmless to keep (`crontab -e` as a user in the `docker` group):
 
   ```
   0 4 * * 0 /usr/bin/docker restart giftamizer-urlmetadata >/dev/null 2>&1
   ```
 
-  Without the restart, scraping starts failing once the 2 GB fills (roughly
-  every few weeks at current traffic).
+- **`urlmetadata` error snapshots.** When a scrape fails, the service saves
+  a page snapshot and screenshot to `/root/errors` in the container (listed
+  at `http://<SERVER_IP>:5500/errors`). Snapshots older than
+  `URLMETADATA_ERRORS_RETENTION_DAYS` (default 14) are deleted automatically.
 
 **Applying this to an existing server** (the settings only take effect when
 containers are recreated):

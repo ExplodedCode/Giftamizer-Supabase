@@ -707,16 +707,18 @@ services:
   # Giftamizer-specific service
   urlmetadata:
     container_name: giftamizer-urlmetadata
-    image: explodedcode/urlmetadata:latest@sha256:cdd26d3af0d660a1faef5a6ff9782ca1711524c6fbcc7de3d725e999e8651675
+    image: explodedcode/urlmetadata:latest@sha256:e4f6da26f5d5000b1ef5228e909570c75d9bacb45ab409db0f7a65e81a4400fe
     restart: unless-stopped
     logging: *default-logging
     # No profile: runs in every environment (needed by the url-metadata edge function).
-    # The image starts a headless Chrome per scrape and never deletes its profile
-    # directory under /tmp or reaps its child processes (observed: 16 GB of
-    # puppeteer_dev_chrome_profile-* dirs in the container's writable layer after four
-    # months, which lives on the host disk). A size-capped tmpfs bounds that: it can no
-    # longer fill the disk, and it is emptied whenever the container restarts. Restart
-    # it weekly (see "Maintenance" in deploy.md) so the cap is never reached.
+    # The image starts a headless Chrome per scrape. Its main process is `npm start`,
+    # which doesn't reap orphaned children, so every scrape left ~4 zombie Chrome
+    # processes behind. `init: true` runs Docker's tini as PID 1 to reap them.
+    init: true
+    # Older images also leaked a Chrome profile dir under /tmp per scrape (16 GB in the
+    # writable layer after four months). The current image closes the browser after
+    # every request, which removes it; the size-capped tmpfs stays as a safety net, and
+    # is emptied whenever the container restarts (see "Maintenance" in deploy.md).
     tmpfs:
       - /tmp:rw,exec,nosuid,size=2g
     healthcheck:
@@ -725,12 +727,13 @@ services:
       interval: 5s
       retries: 5
     ports:
-      # NOTE: confirmed by direct container inspection that this image ignores the
-      # PORT env var and always listens on 5500 internally, so the host-side port is
-      # intentionally hardcoded here rather than driven by URLMETADATA_HTTP_PORT.
-      - 5500:5500
+      # The service always listens on 5500 inside the container (the url-metadata edge
+      # function calls http://urlmetadata:5500); URLMETADATA_HTTP_PORT only picks the host port.
+      - ${URLMETADATA_HTTP_PORT:-5500}:5500
     environment:
-      PORT: ${URLMETADATA_HTTP_PORT}
+      PORT: 5500
+      # Days to keep failed-scrape snapshots (/root/errors) before they're deleted.
+      ERRORS_RETENTION_DAYS: ${URLMETADATA_ERRORS_RETENTION_DAYS:-14}
 
 volumes:
   db-config:
