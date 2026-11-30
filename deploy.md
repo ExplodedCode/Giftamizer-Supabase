@@ -390,7 +390,7 @@ before step 1, and only start the new one in step 3:
    (drops the now-unused `items.image_token` column and its trigger).
 
 **Item order (`0019-item-order.sql`)**: apply it *before* deploying the
-frontend that adds item drag-and-drop, Loved/Pinned items and the group
+frontend that adds item drag-and-drop, favorite items and the group
 preview. That frontend calls the new `save_item_order` RPC; the older
 frontend keeps working on the new schema, so there's no maintenance window.
 

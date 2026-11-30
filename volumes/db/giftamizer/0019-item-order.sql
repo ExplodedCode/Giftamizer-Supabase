@@ -1,17 +1,16 @@
--- Custom item order, plus "loved" (Most Wanted) and "pinned" items.
+-- Custom item order, plus "favorite" (heart) items.
 -- GitHub issues #16, #22 and #39. Safe to re-run.
 --
 -- One order per user, stored on items. It is deliberately not per list or per
 -- group: an item can sit on several lists, and a member's view of a group
 -- merges every list shared with it, so each view is a filtered slice of this
--- single order. Loved items are shown first, then pinned, then the rest; the
+-- single order. Favorite items are shown first, then the rest; the
 -- frontend ranks those sections and sort_order orders items inside each one.
 -- New items go to the top (newest first).
 
 -- 1) Columns.
 ALTER TABLE public.items ADD COLUMN IF NOT EXISTS sort_order integer NOT NULL DEFAULT 0;
-ALTER TABLE public.items ADD COLUMN IF NOT EXISTS pinned boolean NOT NULL DEFAULT false;
-ALTER TABLE public.items ADD COLUMN IF NOT EXISTS loved boolean NOT NULL DEFAULT false;
+ALTER TABLE public.items ADD COLUMN IF NOT EXISTS favorite boolean NOT NULL DEFAULT false;
 
 -- 2) Only recompute link domains when links are written. It ran on every
 --    update before, so a reorder re-parsed every link (ts_debug) of every
@@ -60,26 +59,24 @@ CREATE TRIGGER items_set_sort_order
 
 -- 5) Saves the whole order in one statement. _item_ids is the caller's items
 --    in their new order (position = array index, starting at 1); an item is
---    pinned/loved when its id is in _pinned_ids/_loved_ids. Items that aren't
+--    a favorite when its id is in _favorite_ids. Items that aren't
 --    in _item_ids (e.g. created in another tab) are left as they are.
 --    SECURITY INVOKER: the owner-only items UPDATE policy applies as well as
 --    the explicit user_id check. Unchanged rows are skipped.
 CREATE OR REPLACE FUNCTION public.save_item_order(
     _item_ids uuid[],
-    _pinned_ids uuid[] DEFAULT '{}',
-    _loved_ids uuid[] DEFAULT '{}'
+    _favorite_ids uuid[] DEFAULT '{}'
 ) RETURNS void
     LANGUAGE sql SECURITY INVOKER SET search_path = public
 AS $$
   UPDATE items i
   SET sort_order = o.ord::int,
-      pinned = COALESCE(i.id = ANY(_pinned_ids), false),
-      loved = COALESCE(i.id = ANY(_loved_ids), false)
+      favorite = COALESCE(i.id = ANY(_favorite_ids), false)
   FROM unnest(_item_ids) WITH ORDINALITY AS o(id, ord)
   WHERE i.id = o.id
     AND i.user_id = auth.uid()
-    AND (i.sort_order, i.pinned, i.loved) IS DISTINCT FROM
-        (o.ord::int, COALESCE(i.id = ANY(_pinned_ids), false), COALESCE(i.id = ANY(_loved_ids), false));
+    AND (i.sort_order, i.favorite) IS DISTINCT FROM
+        (o.ord::int, COALESCE(i.id = ANY(_favorite_ids), false));
 $$;
-REVOKE EXECUTE ON FUNCTION public.save_item_order(uuid[], uuid[], uuid[]) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.save_item_order(uuid[], uuid[], uuid[]) TO authenticated;
+REVOKE EXECUTE ON FUNCTION public.save_item_order(uuid[], uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.save_item_order(uuid[], uuid[]) TO authenticated;
