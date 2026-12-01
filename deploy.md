@@ -424,6 +424,29 @@ order (default list first, then by name; groups by name), and makes new lists
 and group memberships pinned to the sidebar by default. Existing pins are left
 as they are. Like `0019`, run it as `supabase_admin` on production.
 
+**Data exports (`0022-data-exports.sql`)**: apply it *before* deploying the
+frontend that adds Settings > Privacy > "Request my data". Run it as
+`supabase_admin`. It adds the `data_exports` table, the private `exports`
+bucket and its policies, and a daily `pg_cron` job (04:00 UTC) that calls the
+new `export` edge function's `/export/cleanup` route to delete exports older
+than 14 days. Then restart the functions container so it picks up the new
+`export` function and the per-function limits in `main/index.ts`:
+```bash
+docker compose restart functions
+```
+Check the job is scheduled, and after its first run that it succeeded:
+```sql
+SELECT jobid, jobname, schedule FROM cron.job WHERE jobname = 'cleanup-data-exports';
+SELECT status, return_message, start_time FROM cron.job_run_details ORDER BY start_time DESC LIMIT 5;
+SELECT status_code, content, created FROM net._http_response ORDER BY created DESC LIMIT 5;
+```
+To run the cleanup by hand:
+```bash
+curl -X POST "$SUPABASE_PUBLIC_URL/functions/v1/export/cleanup" -H "Authorization: Bearer $SERVICE_ROLE_KEY"
+```
+Large exports are split into ZIP parts of at most 45 MB, so storage's 50 MB
+`FILE_SIZE_LIMIT` doesn't need to change.
+
 **Frontend:** rebuild the image (see "Build & push" above) whenever the
 frontend repo changes or the backend's public URL/keys change, push, then
 on the server:

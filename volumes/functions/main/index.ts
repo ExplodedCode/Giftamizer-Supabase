@@ -6,6 +6,15 @@ console.log('main function started');
 const JWT_SECRET = Deno.env.get('JWT_SECRET');
 const VERIFY_JWT = Deno.env.get('VERIFY_JWT') === 'true';
 
+const DEFAULT_WORKER_LIMITS = { memoryLimitMb: 150, workerTimeoutMs: 1 * 60 * 1000 };
+
+// `export` builds data export ZIPs in the background (EdgeRuntime.waitUntil):
+// it holds one ZIP part of up to 45 MB in memory plus the copy made when
+// uploading it, and may download hundreds of images.
+const WORKER_LIMITS: Record<string, { memoryLimitMb: number; workerTimeoutMs: number }> = {
+	export: { memoryLimitMb: 300, workerTimeoutMs: 15 * 60 * 1000 },
+};
+
 function getAuthToken(req: Request) {
 	const authHeader = req.headers.get('authorization');
 	if (!authHeader) {
@@ -67,8 +76,7 @@ serve(async (req: Request) => {
 	const servicePath = `/home/deno/functions/${service_name}`;
 	console.error(`serving the request with ${servicePath}`);
 
-	const memoryLimitMb = 150;
-	const workerTimeoutMs = 1 * 60 * 1000;
+	const { memoryLimitMb, workerTimeoutMs } = WORKER_LIMITS[service_name] ?? DEFAULT_WORKER_LIMITS;
 	const noModuleCache = false;
 	const importMapPath = null;
 	const envVarsObj = Deno.env.toObject();
