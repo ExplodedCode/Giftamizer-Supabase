@@ -416,6 +416,14 @@ FROM items_lists il JOIN items i ON i.id = il.item_id
 WHERE i.user_id <> il.user_id;
 ```
 
+**List and group order (`0021-list-group-order.sql`)**: apply it *before*
+deploying the frontend that adds drag-and-drop for lists and groups. That
+frontend calls the new `save_list_order` / `save_group_order` RPCs; the older
+frontend keeps working on the new schema. It backfills each user's current
+order (default list first, then by name; groups by name), and makes new lists
+and group memberships pinned to the sidebar by default. Existing pins are left
+as they are. Like `0019`, run it as `supabase_admin` on production.
+
 **Frontend:** rebuild the image (see "Build & push" above) whenever the
 frontend repo changes or the backend's public URL/keys change, push, then
 on the server:
