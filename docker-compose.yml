@@ -506,6 +506,7 @@ services:
       - ./volumes/db/giftamizer/0020-group-visibility-fixes.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0020-group-visibility-fixes.sql:Z
       - ./volumes/db/giftamizer/0021-list-group-order.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0021-list-group-order.sql:Z
       - ./volumes/db/giftamizer/0022-data-exports.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0022-data-exports.sql:Z
+      - ./volumes/db/giftamizer/0023-device-tokens.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0023-device-tokens.sql:Z
 
       # Use named volume to persist pgsodium decryption key between restarts
       - db-config:/etc/postgresql-custom
