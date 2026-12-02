@@ -88,7 +88,7 @@ serve(async (req) => {
 						notification: { title, body: body ?? '' },
 						// the app reads this to open the right screen (same values as notifications.action)
 						data: action ? { action: String(action) } : undefined,
-						android: { priority: 'HIGH', notification: { channel_id: 'default' } },
+						android: { priority: 'HIGH' },
 						apns: { payload: { aps: { sound: 'default' } } },
 					},
 				}),
