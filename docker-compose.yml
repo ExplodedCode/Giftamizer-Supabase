@@ -435,6 +435,8 @@ services:
       GITHUB_TOKEN: ${GITHUB_TOKEN}
       GITHUB_OWNER: ${GITHUB_OWNER}
       GITHUB_REPO: ${GITHUB_REPO}
+      # push function (mobile notifications) - Firebase service-account JSON on one line; blank disables push
+      FCM_SERVICE_ACCOUNT: ${FCM_SERVICE_ACCOUNT:-}
       # invite function (group / Secret Santa emails) - max emails per rolling 24 hours
       INVITE_EMAIL_SENDER_LIMIT: ${INVITE_EMAIL_SENDER_LIMIT:-50}
       INVITE_EMAIL_RECIPIENT_LIMIT: ${INVITE_EMAIL_RECIPIENT_LIMIT:-5}
