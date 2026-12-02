@@ -17,6 +17,11 @@ const VOLUMES = path.resolve(import.meta.dirname, '../volumes');
 // Filled in by the auth service (Go html/template). Keep to addresses and links: anything else
 // an account holder can set, such as their name, would let them send their own text to others.
 const LINK = '{{ .ConfirmationURL }}';
+// Password reset goes straight to the site (https://giftamizer.com/recover?token_hash=...) instead of
+// through the auth service's /verify redirect. A link that is already on giftamizer.com opens the
+// iOS/Android app through universal/app links when it is installed, and the site exchanges the hash
+// itself (UpdatePassword.tsx), so it needs nothing stored on the device that asked for the reset.
+const RECOVERY_LINK = '{{ .SiteURL }}/recover?token_hash={{ .TokenHash }}&type=recovery';
 const EMAIL = '{{ .Email }}';
 const NEW_EMAIL = '{{ .NewEmail }}';
 
@@ -41,8 +46,8 @@ const auth = {
 		heading: 'Reset your password',
 		body: [
 			text(`We got a request to reset the password for ${bold(EMAIL)}. Follow the link below to choose a new one.`),
-			button('Reset Password', LINK),
-			plainLink(LINK),
+			button('Reset Password', RECOVERY_LINK),
+			plainLink(RECOVERY_LINK),
 			note(`If you didn't ask for this, you can ignore this email. Your password stays the same.`),
 		].join('\n'),
 	}),
