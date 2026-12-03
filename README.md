@@ -252,10 +252,38 @@ in time instead of `latest`.
 - `email-previews/` — every email with sample data, open `index.html`; rebuilt by `scripts/build-email-previews.mjs` (needs the frontend checkout next to this one)
 - `volumes/api/kong-entrypoint.sh` — Kong's custom entrypoint (env substitution + opaque-key Lua expressions)
 - `volumes/functions/` — Edge Functions (Deno)
+  - `push/` — sends a phone push (FCM HTTP v1) for each new in-app notification; called by the `on_notification_push` trigger through pg_net
+  - `app-update/` — tells the mobile apps whether a newer web build is available (over-the-air updates); public, listed in `PUBLIC_FUNCTIONS` in `main/index.ts`
 - `volumes/logs/vector.yml` — Vector log-routing config, used by `docker-compose.logs.yml`
 - `dev/data.sql` — optional local dev seed data (empty by default)
 - `dev/seed-test-data.js` — populates a running dev stack with sample users/groups/items via the real Auth/REST/Storage APIs (see above)
 - `backups/` — gitignored; where the optional `db-backup` service writes to
+
+## Mobile apps
+
+The iOS and Android apps (the frontend repo's `docs/mobile.md`) rely on a few
+backend pieces:
+
+- **Push notifications.** `0023-device-tokens.sql` adds the `device_tokens`
+  table, the `register_device_token` RPC and the `on_notification_push`
+  trigger. The trigger calls the `push` function, which sends through Firebase
+  Cloud Messaging for both Android and iOS. Set `FCM_SERVICE_ACCOUNT` in `.env`
+  to the Firebase service-account JSON on one line; leave it blank to turn push
+  off (in-app notifications keep working). For iOS, the APNs auth key is
+  uploaded in the Firebase console, not here.
+- **Over-the-air updates.** `0024-app-bundles.sql` adds the private
+  `app-bundles` storage bucket. The `app-update` function reads
+  `manifest.json` from it and hands the app a signed URL for the current web
+  build. Publish a build from the frontend repo with `npm run ota:publish`
+  (needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`); `--min-native` limits
+  it to newer apps and `--pause` stops offering updates.
+- **Sign in.** Sign in with Apple and Google use `APPLE_*` and `GOOGLE_*` in
+  `.env`, and the app's `com.giftamizer.giftamizer://auth/callback` must be in
+  `ADDITIONAL_REDIRECT_URLS`. See `.env.example`.
+
+To ship these to production, apply `0023` and `0024` by hand as described
+below, set `FCM_SERVICE_ACCOUNT`, and redeploy the functions (`docker compose
+up -d functions`).
 
 ## Updating production
 
