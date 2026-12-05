@@ -41,6 +41,8 @@ const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&#34;', "'": '&#
 const auth = (name, type, redirect) => {
 	const values = {
 		ConfirmationURL: `https://api.giftamizer.com/auth/v1/verify?token=0123456789abcdef0123456789abcdef0123456789abcdef01234567&type=${type}&redirect_to=${redirect}`,
+		SiteURL: 'https://giftamizer.com',
+		TokenHash: '0123456789abcdef0123456789abcdef0123456789abcdef01234567',
 		Email: 'alice@example.com',
 		NewEmail: 'alice.whitaker@example.com',
 	};

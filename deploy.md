@@ -76,11 +76,14 @@ Then set the app-facing config:
 
 ```
 SITE_URL=https://<FRONTEND_DOMAIN>
-ADDITIONAL_REDIRECT_URLS=https://<FRONTEND_DOMAIN>/**
+ADDITIONAL_REDIRECT_URLS=https://<FRONTEND_DOMAIN>/**,com.giftamizer.giftamizer://auth/callback
 API_EXTERNAL_URL=https://<API_DOMAIN>
 SUPABASE_PUBLIC_URL=https://<API_DOMAIN>
 COMPOSE_PROFILES=backup
 ```
+
+(The second redirect address is the mobile app's custom scheme. Without it, signing in
+from the app returns to the website instead.)
 
 (`COMPOSE_PROFILES=backup` turns on local pg_dump backups — see "Backups"
 below for what else you can add here.)

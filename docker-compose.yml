@@ -195,9 +195,17 @@ services:
       GOTRUE_SMS_AUTOCONFIRM: ${ENABLE_PHONE_AUTOCONFIRM}
 
       GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_ENABLED}
+      # Comma-separated: the web client first (the OAuth redirect flow uses it), then the iOS and
+      # Android clients the mobile app signs in with. Auth accepts a Google ID token from any of them.
       GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_SECRET}
       GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI}
+
+      # Sign in with Apple, used by the iOS app (signInWithIdToken). CLIENT_ID is the app's bundle ID.
+      GOTRUE_EXTERNAL_APPLE_ENABLED: ${APPLE_ENABLED}
+      GOTRUE_EXTERNAL_APPLE_CLIENT_ID: ${APPLE_CLIENT_ID}
+      GOTRUE_EXTERNAL_APPLE_SECRET: ${APPLE_SECRET}
+      GOTRUE_EXTERNAL_APPLE_REDIRECT_URI: ${APPLE_REDIRECT_URI}
 
       GOTRUE_EXTERNAL_FACEBOOK_ENABLED: ${FACEBOOK_ENABLED}
       GOTRUE_EXTERNAL_FACEBOOK_CLIENT_ID: ${FACEBOOK_CLIENT_ID}
@@ -427,6 +435,8 @@ services:
       GITHUB_TOKEN: ${GITHUB_TOKEN}
       GITHUB_OWNER: ${GITHUB_OWNER}
       GITHUB_REPO: ${GITHUB_REPO}
+      # push function (mobile notifications) - Firebase service-account JSON on one line; blank disables push
+      FCM_SERVICE_ACCOUNT: ${FCM_SERVICE_ACCOUNT:-}
       # invite function (group / Secret Santa emails) - max emails per rolling 24 hours
       INVITE_EMAIL_SENDER_LIMIT: ${INVITE_EMAIL_SENDER_LIMIT:-50}
       INVITE_EMAIL_RECIPIENT_LIMIT: ${INVITE_EMAIL_RECIPIENT_LIMIT:-5}
@@ -496,6 +506,8 @@ services:
       - ./volumes/db/giftamizer/0020-group-visibility-fixes.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0020-group-visibility-fixes.sql:Z
       - ./volumes/db/giftamizer/0021-list-group-order.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0021-list-group-order.sql:Z
       - ./volumes/db/giftamizer/0022-data-exports.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0022-data-exports.sql:Z
+      - ./volumes/db/giftamizer/0023-device-tokens.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0023-device-tokens.sql:Z
+      - ./volumes/db/giftamizer/0024-app-bundles.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0024-app-bundles.sql:Z
 
       # Use named volume to persist pgsodium decryption key between restarts
       - db-config:/etc/postgresql-custom

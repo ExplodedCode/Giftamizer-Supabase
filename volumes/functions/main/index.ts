@@ -39,8 +39,13 @@ async function verifyJWT(jwt: string): Promise<boolean> {
 	return true;
 }
 
+// Functions the apps call before anyone is signed in, without a token they could send:
+// app-update is the over-the-air updater plugin's check, which has no way to add headers.
+const PUBLIC_FUNCTIONS = ['app-update'];
+
 serve(async (req: Request) => {
-	if (req.method !== 'OPTIONS' && VERIFY_JWT) {
+	const isPublic = PUBLIC_FUNCTIONS.includes(new URL(req.url).pathname.split('/')[1] ?? '');
+	if (req.method !== 'OPTIONS' && VERIFY_JWT && !isPublic) {
 		try {
 			const token = getAuthToken(req);
 			const isValidJWT = await verifyJWT(token);
