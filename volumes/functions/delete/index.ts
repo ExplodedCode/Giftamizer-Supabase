@@ -22,6 +22,19 @@ serve(async (req) => {
 				return new Response('Unauthorized!', { status: 401 });
 			}
 
+			// Apple requires the Sign in with Apple token be revoked when the account is deleted.
+			// A failure here must not stop someone from deleting their account.
+			try {
+				const res = await fetch(`${SUPABASE_URL}/functions/v1/apple-link`, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` },
+					body: JSON.stringify({ action: 'revoke', user_id }),
+				});
+				if (!res.ok) console.error(`Apple revoke for ${user_id} failed: ${res.status} ${await res.text()}`);
+			} catch (error) {
+				console.error(`Apple revoke for ${user_id} failed:`, error);
+			}
+
 			// delete user
 			const { error } = await supabase.auth.admin.deleteUser(user_id);
 			if (error) {
