@@ -37,7 +37,9 @@ serve(async (req) => {
 
 			// delete user
 			const { error } = await supabase.auth.admin.deleteUser(user_id);
-			if (error) {
+			// A repeat request (a double tap, a retry) finds the user already gone: that is the result
+			// the caller wanted, so answer ok rather than an error.
+			if (error && error.status !== 404) {
 				console.error(error);
 				return new Response('Invalid Request!', { status: 500 });
 			}
