@@ -254,6 +254,8 @@ in time instead of `latest`.
 - `volumes/functions/` — Edge Functions (Deno)
   - `push/` — sends a phone push (FCM HTTP v1) for each new in-app notification; called by the `on_notification_push` trigger through pg_net
   - `app-update/` — tells the mobile apps whether a newer web build is available (over-the-air updates); public, listed in `PUBLIC_FUNCTIONS` in `main/index.ts`
+  - `apple-link/` — keeps the Sign in with Apple token so `delete` can revoke it when an account is deleted (see Mobile apps below)
+  - `delete/` — deletes the signed-in user's account; revokes their Apple token first and answers ok if the user is already gone
 - `volumes/logs/vector.yml` — Vector log-routing config, used by `docker-compose.logs.yml`
 - `dev/data.sql` — optional local dev seed data (empty by default)
 - `dev/seed-test-data.js` — populates a running dev stack with sample users/groups/items via the real Auth/REST/Storage APIs (see above)
@@ -279,11 +281,34 @@ backend pieces:
   it to newer apps and `--pause` stops offering updates.
 - **Sign in.** Sign in with Apple and Google use `APPLE_*` and `GOOGLE_*` in
   `.env`, and the app's `com.giftamizer.giftamizer://auth/callback` must be in
-  `ADDITIONAL_REDIRECT_URLS`. See `.env.example`.
+  `ADDITIONAL_REDIRECT_URLS`. See `.env.example`. Signing up needs no name:
+  Sign in with Apple sends none, and `0026-signup-without-name.sql` makes
+  `handle_new_user()` store an empty first and last name instead of failing
+  (the app fills the name in right after sign-in when Apple provides it).
+- **Revoking the Apple token on account deletion.** Apple requires an app that
+  offers Sign in with Apple to revoke the person's Apple token when they delete
+  their account. After an Apple sign-in the app sends Apple's one-time
+  authorization code to `apple-link` (`action: 'link'`), which exchanges it for
+  a refresh token and stores it in `apple_tokens` (`0025-apple-tokens.sql`;
+  service role only, removed with the user). `delete` calls `apple-link`
+  (`action: 'revoke'`) before deleting the user; if Apple is unreachable it logs
+  and deletes anyway. It needs `APPLE_TEAM_ID`, `APPLE_KEY_ID` and
+  `APPLE_PRIVATE_KEY` (the `.p8` on one line, each line break written as `\n`)
+  in `.env`; leave them blank to skip. The key must be created with **Sign in
+  with Apple** enabled and the app's App ID (`com.giftamizer.giftamizer`) as its
+  primary App ID (Apple Developer > Keys). The APNs push key does not work: Apple
+  answers the code exchange with `invalid_client`. A client secret is minted from
+  the key on every call, so nothing here expires.
+- **`APPLE_SECRET` expires.** It is a client-secret JWT Apple caps at 6 months.
+  The native iOS sign-in does not use it (auth only checks the ID token's
+  audience, and just needs a non-empty value to start the provider), so an
+  expired one does not break the app. Regenerate it from the `.p8` if the website
+  or any browser-based Apple sign-in is ever added.
 
-To ship these to production, apply `0023` and `0024` by hand as described
-below, set `FCM_SERVICE_ACCOUNT`, and redeploy the functions (`docker compose
-up -d functions`).
+To ship these to production, apply `0023` to `0026` by hand as described
+below (all are safe to re-run), set `FCM_SERVICE_ACCOUNT` and the `APPLE_*`
+values, and redeploy the functions (`docker compose up -d --force-recreate
+--no-deps functions`; no need to restart auth or Kong).
 
 ## Updating production
 
