@@ -293,10 +293,11 @@ run once, against a brand-new empty Postgres data directory — they will
 change to production:
 
 1. Write a new file, `volumes/db/giftamizer/00NN-description.sql`, describing the change.
-2. Test it locally: reset your local stack (`./reset.sh` / `.\reset.ps1`) and confirm the full script set applies cleanly, including your new file.
-3. Apply the same SQL by hand to production (via the Studio SQL editor or `psql`).
-4. Commit the new file. This keeps fresh installs (local dev, disaster recovery) in sync with what's actually live, since the numbered scripts are both the historical record and the fresh-install source of truth.
-5. Periodically (or after any change you're unsure got fully captured), run
+2. Mount it in `docker-compose.yml`: add a line under the `db` service's "Giftamizer specific scripts" volumes, after the last numbered one, following the same `zzzz-00NN-...` pattern. Postgres only runs the scripts that are mounted, so a file that's in the folder but not mounted is silently skipped on fresh installs.
+3. Test it locally: reset your local stack (`./reset.sh` / `.\reset.ps1`) and confirm the full script set applies cleanly, including your new file.
+4. Apply the same SQL by hand to production (via the Studio SQL editor or `psql`).
+5. Commit the new file and the compose change. This keeps fresh installs (local dev, disaster recovery) in sync with what's actually live, since the numbered scripts are both the historical record and the fresh-install source of truth.
+6. Periodically (or after any change you're unsure got fully captured), run
    `./scripts/check-schema-drift.sh "postgres://...prod-connection-string..."`
    (or `.\scripts\check-schema-drift.ps1 "postgres://..."` on Windows)
    to diff prod's actual schema against what a fresh local install produces —
