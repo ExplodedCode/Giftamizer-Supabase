@@ -1,7 +1,10 @@
 // push: delivers a notification to a user's phones through Firebase Cloud Messaging.
 //
-// POST /push  { user_id, title, body, action? }
-//   Service role only. Called by the on_notification_push trigger (0023).
+// POST /push  { user_id, title, body, action?, image? }
+//   Service role only. Called by the on_notification_push trigger (0023, 0027).
+//   image is a storage reference, { bucket, path } (feed notifications, 0027). Buckets are private,
+//   so it is signed here and sent as a picture: Android shows it as is; iOS needs a notification
+//   service extension in the app to download it, and shows the plain notification without one.
 //
 // Needs FCM_SERVICE_ACCOUNT (the Firebase service-account JSON, one line). When it is
 // unset the function does nothing, so the rest of the backend works without push.
@@ -13,6 +16,12 @@ import * as jose from 'https://deno.land/x/jose@v4.14.4/index.ts';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 const FCM_SERVICE_ACCOUNT = Deno.env.get('FCM_SERVICE_ACCOUNT') || '';
+// SUPABASE_URL is the internal kong address; the phone needs the public one.
+const PUBLIC_URL = (Deno.env.get('SUPABASE_PUBLIC_URL') || SUPABASE_URL).replace(/\/$/, '');
+// The phone downloads the picture when the notification arrives, which can be a while later
+// for a phone that was off.
+const IMAGE_URL_SECONDS = 24 * 60 * 60;
+const IMAGE_BUCKETS = ['items', 'avatars', 'groups', 'lists'];
 
 const service = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
@@ -58,6 +67,21 @@ const getAccessToken = async () => {
 	return access_token as string;
 };
 
+// A public, signed URL for a { bucket, path } reference, or undefined. A missing or unsignable
+// picture never stops the notification itself.
+const signImage = async (image: unknown): Promise<string | undefined> => {
+	const { bucket, path } = (image ?? {}) as { bucket?: unknown; path?: unknown };
+	if (typeof bucket !== 'string' || typeof path !== 'string' || !IMAGE_BUCKETS.includes(bucket) || !path) return undefined;
+	try {
+		const { data, error } = await service.storage.from(bucket).createSignedUrl(path, IMAGE_URL_SECONDS);
+		if (error || !data?.signedUrl) return undefined;
+		return data.signedUrl.startsWith('http') ? data.signedUrl.replace(SUPABASE_URL, PUBLIC_URL) : `${PUBLIC_URL}/storage/v1${data.signedUrl}`;
+	} catch (error) {
+		console.error('push image not signed:', error);
+		return undefined;
+	}
+};
+
 serve(async (req) => {
 	const bearer = req.headers.get('authorization')?.split('Bearer ')[1] ?? '';
 	if (!SUPABASE_SERVICE_ROLE_KEY || !safeEqual(bearer, SUPABASE_SERVICE_ROLE_KEY)) {
@@ -68,7 +92,7 @@ serve(async (req) => {
 	try {
 		if (!account) return new Response(JSON.stringify({ sent: 0, reason: 'push is not configured' }), { status: 200 });
 
-		const { user_id, title, body, action } = await req.json();
+		const { user_id, title, body, action, image } = await req.json();
 		if (!user_id || !title) return new Response('Invalid Request!', { status: 400 });
 
 		const { data: devices, error } = await service.from('device_tokens').select('token').eq('user_id', user_id);
@@ -76,6 +100,7 @@ serve(async (req) => {
 		if (!devices?.length) return new Response(JSON.stringify({ sent: 0 }), { status: 200 });
 
 		const accessToken = await getAccessToken();
+		const imageUrl = await signImage(image);
 		let sent = 0;
 
 		for (const { token } of devices) {
@@ -85,11 +110,14 @@ serve(async (req) => {
 				body: JSON.stringify({
 					message: {
 						token,
-						notification: { title, body: body ?? '' },
+						notification: { title, body: body ?? '', ...(imageUrl ? { image: imageUrl } : {}) },
 						// the app reads this to open the right screen (same values as notifications.action)
 						data: action ? { action: String(action) } : undefined,
 						android: { priority: 'HIGH' },
-						apns: { payload: { aps: { sound: 'default' } } },
+						// mutable-content lets an iOS notification service extension add the picture
+						apns: imageUrl
+							? { payload: { aps: { sound: 'default', 'mutable-content': 1 } }, fcm_options: { image: imageUrl } }
+							: { payload: { aps: { sound: 'default' } } },
 					},
 				}),
 			});
