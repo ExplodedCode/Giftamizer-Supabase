@@ -247,6 +247,12 @@ file-mode-only changes on a few scripts (`git config core.fileMode false`).
 Leave `GITHUB_TOKEN` blank to disable — the frontend hides the Support nav
 item automatically when it's unset.
 
+Images attached to a new issue are saved in the public `support-images`
+storage bucket (`0029-support-images.sql`) and linked from the issue by their
+`SUPABASE_PUBLIC_URL` address, so that address must be reachable from the
+internet for the images to show on GitHub. Anything in the bucket is readable
+by anyone with the link, so don't reuse it for other files.
+
 ### Email (Brevo SMTP)
 
 Auth emails (signup confirmation, password reset) and the `invite` edge
@@ -524,6 +530,19 @@ WHERE contains_blocked_term(name || ' ' || coalesce(secret_santa->>'name', ''));
 ```
 Check the Feed still inlines and uses its index after applying, with the same
 `EXPLAIN` as for `0027` above.
+
+**Support images (`0029-support-images.sql`)**: adds the public
+`support-images` bucket the `github` function saves issue images to. Apply it
+*before* deploying the frontend that sends images as base64 (an older frontend
+uploads to imgbb and is unaffected). It needs no maintenance window and is
+safe to re-run. Anyone can read the images; only signed-in users can add them
+(as `<YYYY-MM>/<uuid>.<png|jpg|gif|webp>`), and there's no UPDATE or DELETE
+policy, so nobody can change or remove one through the API. On a brand-new
+install, re-run it after first boot (see `0022`), or the bucket stays private
+and the images won't show on GitHub. To check:
+```sql
+SELECT id, public, allowed_mime_types, file_size_limit FROM storage.buckets WHERE id = 'support-images';
+```
 
 **Frontend:** rebuild the image (see "Build & push" above) whenever the
 frontend repo changes or the backend's public URL/keys change, push, then
