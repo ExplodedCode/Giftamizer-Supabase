@@ -278,7 +278,11 @@ backend pieces:
   `manifest.json` from it and hands the app a signed URL for the current web
   build. Publish a build from the frontend repo with `npm run ota:publish`
   (needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`); `--min-native` limits
-  it to newer apps and `--pause` stops offering updates.
+  it to newer apps and `--pause` stops offering updates. An app still on the
+  web code from its store build is only offered an update made from newer
+  code: the app sends its commit time as `defaultChannel`
+  (`builtin-<unix seconds>`) and the manifest carries the update's
+  `commit_time`.
 - **Sign in.** Sign in with Apple and Google use `APPLE_*` and `GOOGLE_*` in
   `.env`, and the app's `com.giftamizer.giftamizer://auth/callback` must be in
   `ADDITIONAL_REDIRECT_URLS`. See `.env.example`. Signing up needs no name:
