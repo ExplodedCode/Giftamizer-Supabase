@@ -485,6 +485,46 @@ WHERE jobid = (SELECT jobid FROM cron.job WHERE jobname = 'send-feed-notificatio
 ORDER BY start_time DESC LIMIT 5;
 ```
 
+**Content safety (`0028-ugc-safety.sql`)**: App Store guideline 1.2 (blocking,
+reporting, a word filter, zero-tolerance Terms). Apply it *before* deploying
+the frontend that adds Block / Report and the Terms prompt. Run it as
+`supabase_admin`. It needs no maintenance window and is safe to re-run. The
+older frontend keeps working, with three changes it will notice:
+- Saving a name, bio, item, list or group name that contains a word from
+  `blocked_terms` now fails with `objectionable_content` (code `P0001`; the
+  details say which column). The old frontend shows that as a generic save error.
+  Sign-up with such a name fails as "Database error saving new user".
+- `profiles` are no longer readable without signing in. The invite-link
+  preview is unaffected: it goes through the `invite` edge function with the
+  service role key. The dev-only account switcher lists profiles with the anon
+  client, so it only works once you're signed in.
+- Owners can't invite someone who has blocked them, and people who blocked
+  you don't show up in user search.
+
+It adds `user_blocks`, `content_reports`, the `open_reports` view (Studio
+only), `blocked_terms` (seeded; add rows in Studio at any time),
+`report_content()`, `profiles.terms_version` / `terms_accepted_at`, and hides
+blocked users' and reported items and lists from the person who blocked or
+reported them (lists, items, item photos and the Feed). Reports are reviewed
+by hand; see `docs/moderation.md` and check `open_reports` at least daily.
+The word filter only applies to new saves. To find existing rows it would now
+refuse:
+```sql
+SELECT 'profile' AS kind, user_id::text AS id, first_name || ' ' || last_name || ' ' || bio AS text
+FROM profiles WHERE contains_blocked_term(first_name || ' ' || last_name || ' ' || bio)
+UNION ALL
+SELECT 'item', id::text, name || ' ' || coalesce(description, '') FROM items
+WHERE contains_blocked_term(name || ' ' || coalesce(description, '') || ' ' || coalesce(custom_fields::text, ''))
+UNION ALL
+SELECT 'list', id || ' / ' || user_id, name || ' ' || coalesce(bio, '') FROM lists
+WHERE contains_blocked_term(name || ' ' || coalesce(bio, ''))
+UNION ALL
+SELECT 'group', id::text, name FROM groups
+WHERE contains_blocked_term(name || ' ' || coalesce(secret_santa->>'name', ''));
+```
+Check the Feed still inlines and uses its index after applying, with the same
+`EXPLAIN` as for `0027` above.
+
 **Frontend:** rebuild the image (see "Build & push" above) whenever the
 frontend repo changes or the backend's public URL/keys change, push, then
 on the server:
