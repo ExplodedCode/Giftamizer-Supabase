@@ -450,6 +450,41 @@ curl -X POST "$SUPABASE_PUBLIC_URL/functions/v1/export/cleanup" -H "Authorizatio
 Large exports are split into ZIP parts of at most 45 MB, so storage's 50 MB
 `FILE_SIZE_LIMIT` doesn't need to change.
 
+**Feed notifications (`0027-feed-notifications.sql`)**: apply it *before*
+deploying the frontend that adds the "Notify me" switch to the Feed's filter
+menu. Run it as `supabase_admin`. It adds `profiles.feed_notify` (off for
+everyone) and `activity.notified_at`, moves the Feed's visibility rules into
+`feed_events_for(viewer)` (the `feed_events` view now reads from it), and
+schedules a `pg_cron` job every minute that sends one notification per
+opted-in person for what's new in their feed. The rows go through the
+existing push trigger (`0023`), which now also passes a picture (the item,
+person or group the Feed shows). The `push` edge function signs that picture,
+so restart the functions container after applying:
+```bash
+docker compose restart functions
+```
+Notifications arrive **2-3 minutes after the last change**, on purpose: the job
+waits for two quiet minutes (never more than 15), and each event must be at
+least a minute old. That gives a new item time to be put on its lists (until
+then nobody can see it), turns a burst of changes into one notification, and
+skips anything archived or deleted right away. The full reasoning is in the
+header of `0027-feed-notifications.sql`. When testing, wait a few minutes
+before deciding a notification didn't come.
+Check the feed still uses its index (look for `activity_created_idx` and a
+`Limit` near the top, not a sort of the whole table):
+```sql
+SET request.jwt.claim.sub = '<some user id>';
+EXPLAIN SELECT * FROM public.feed_events ORDER BY created_at DESC, id DESC LIMIT 30;
+RESET request.jwt.claim.sub;
+```
+Check the job is scheduled and running:
+```sql
+SELECT jobid, jobname, schedule FROM cron.job WHERE jobname = 'send-feed-notifications';
+SELECT status, return_message, start_time FROM cron.job_run_details
+WHERE jobid = (SELECT jobid FROM cron.job WHERE jobname = 'send-feed-notifications')
+ORDER BY start_time DESC LIMIT 5;
+```
+
 **Frontend:** rebuild the image (see "Build & push" above) whenever the
 frontend repo changes or the backend's public URL/keys change, push, then
 on the server:
