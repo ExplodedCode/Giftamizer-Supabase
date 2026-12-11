@@ -127,7 +127,10 @@ completely fresh:
 The Support page's issue tracker is powered by the `github` edge function.
 Set `GITHUB_TOKEN`, `GITHUB_OWNER`, and `GITHUB_REPO` in `.env` to enable it —
 leave `GITHUB_TOKEN` blank to disable; the frontend hides the Support nav
-item when it isn't configured.
+item when it isn't configured. Images attached to new issues are saved in the
+public `support-images` storage bucket from `0029-support-images.sql`: anyone
+can read them, only signed-in users can add them, and nobody can change them
+through the API.
 
 ### S3-backed storage (optional)
 

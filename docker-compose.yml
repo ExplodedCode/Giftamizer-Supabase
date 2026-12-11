@@ -517,6 +517,7 @@ services:
       - ./volumes/db/giftamizer/0026-signup-without-name.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0026-signup-without-name.sql:Z
       - ./volumes/db/giftamizer/0027-feed-notifications.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0027-feed-notifications.sql:Z
       - ./volumes/db/giftamizer/0028-ugc-safety.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0028-ugc-safety.sql:Z
+      - ./volumes/db/giftamizer/0029-support-images.sql:/docker-entrypoint-initdb.d/init-scripts/zzzz-0029-support-images.sql:Z
 
       # Use named volume to persist pgsodium decryption key between restarts
       - db-config:/etc/postgresql-custom
