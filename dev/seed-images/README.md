@@ -3,8 +3,12 @@
 Photos used by `dev/seed-test-data.js`, referenced by path from
 `dev/seed-data.js`. Everything is a JPEG, 800px or smaller on the long side.
 
-These are for **local development only** - don't use them in the app itself,
-in marketing, or on a deployed server.
+The product photos in `items/` are for **local development only** - don't use
+them in the app itself, in marketing, or on a deployed server.
+
+The Pexels photos in `people/`, `lists/` and `groups/` are also used by the
+frontend's in-browser demo: copies live in the Giftamizer repo's `public/demo`
+(see its README).
 
 ## `people/`, `lists/`, `groups/`
 
